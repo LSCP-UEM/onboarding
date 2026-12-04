@@ -39,6 +39,38 @@
     steps.forEach(s => io.observe(s));
   } else steps.forEach(s => s.classList.add("in"));
 
+  // Videos: clicking a title opens an inline player under it (Ctrl/middle click still opens YouTube)
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function closePlayer(li) {
+    const p = li.querySelector(".player");
+    if (!p) return;
+    li.querySelector("a[aria-expanded]").setAttribute("aria-expanded", "false");
+    p.classList.remove("open");
+    const done = () => p.remove();
+    reduce ? done() : p.addEventListener("transitionend", done, { once: true });
+  }
+  document.querySelectorAll('ol.videos > li a[href*="youtube.com/watch"]').forEach(a => {
+    const id = new URL(a.href).searchParams.get("v");
+    const li = a.closest("li");
+    a.setAttribute("aria-expanded", "false");
+    a.title = "Assistir aqui (Ctrl+clique abre no YouTube)";
+    a.addEventListener("click", e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      if (li.querySelector(".player")) { closePlayer(li); return; }
+      document.querySelectorAll("ol.videos > li").forEach(o => o !== li && closePlayer(o));
+      const p = document.createElement("div");
+      p.className = "player";
+      p.innerHTML = `<div class="player-inner"><div class="frame"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="${a.textContent.replace(/"/g, "&quot;")}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div><p class="player-links"><a href="${a.href}" target="_blank" rel="noopener">Abrir no YouTube</a><button type="button" class="player-close">Fechar vídeo</button></p></div>`;
+      li.appendChild(p);
+      p.querySelector(".player-close").addEventListener("click", () => { closePlayer(li); a.focus(); });
+      a.setAttribute("aria-expanded", "true");
+      void p.offsetHeight;  // commit the closed state so the opening transitions
+      p.classList.add("open");
+      setTimeout(() => p.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" }), reduce ? 0 : 420);
+    });
+  });
+
   // Copy prompts
   const toast = document.querySelector(".toast");
   let tTimer;
